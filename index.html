@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地面升空七彩烟花秀</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden; /* 隐藏滚动条 */
+            background-color: #000; /* 夜空背景 */
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="fireworksCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 设置画布大小为全屏
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // 监听窗口大小变化
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // 定义七种颜色的烟花 (红橙黄绿青蓝紫)
+        const colors = [
+            '255, 50, 50',   // 红
+            '255, 165, 0',   // 橙
+            '255, 255, 0',   // 黄
+            '0, 255, 0',     // 绿
+            '0, 255, 255',   // 青
+            '0, 100, 255',   // 蓝
+            '139, 0, 255'    // 紫
+        ];
+
+        let fireworks = [];
+        let particles = [];
+        let colorIndex = 0; // 当前发射的颜色索引
+
+        // 烟花升空类（从地面发射）
+        class Firework {
+            constructor(targetX, targetY, color) {
+                this.x = targetX; // 发射点X坐标（地面）
+                this.y = canvas.height; // 发射点Y坐标（屏幕最底部）
+                this.targetX = targetX; // 目标绽放点X坐标
+                this.targetY = targetY; // 目标绽放点Y坐标
+                this.color = color;
+                this.speed = 6; // 升空速度
+                this.exploded = false;
+            }
+
+            update() {
+                // 向上飞行
+                this.y -= this.speed;
+                // 当到达目标高度时，触发爆炸
+                if (this.y <= this.targetY) {
+                    this.exploded = true;
+                    this.explode();
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = `rgb(${this.color})`;
+                ctx.fill();
+            }
+
+            explode() {
+                // 爆炸产生150个粒子
+                for (let i = 0; i < 150; i++) {
+                    particles.push(new Particle(this.x, this.y, this.color));
+                }
+            }
+        }
+
+        // 爆炸粒子类
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                // 随机向四周扩散
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 100; // 粒子存活时间
+                this.alpha = 1; // 透明度
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.05; // 加上一点重力效果
+                this.life--;
+                this.alpha = this.life / 100; // 随时间逐渐消失
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = `rgb(${this.color})`;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 动画主循环
+        function animate() {
+            // 制造拖尾效果（用半透明黑色覆盖上一帧）
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 绘制并更新升空的烟花
+            fireworks.forEach((firework, index) => {
+                firework.update();
+                firework.draw();
+                if (firework.exploded) {
+                    fireworks.splice(index, 1);
+                }
+            });
+
+            // 绘制并更新爆炸的粒子
+            particles.forEach((particle, index) => {
+                particle.update();
+                particle.draw();
+                if (particle.life <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // 依次发射七种颜色的烟花
+        function launchFireworks() {
+            if (colorIndex < colors.length) {
+                // 在屏幕中间偏上的随机位置绽放
+                const targetX = Math.random() * (canvas.width * 0.6) + (canvas.width * 0.2);
+                const targetY = Math.random() * (canvas.height * 0.4) + (canvas.height * 0.1);
+                // 从地面（targetX, canvas.height）发射到目标点（targetX, targetY）
+                fireworks.push(new Firework(targetX, targetY, colors[colorIndex]));
+                
+                colorIndex++;
+                // 每隔800毫秒发射下一个颜色的烟花
+                setTimeout(launchFireworks, 800);
+            } else {
+                // 七种颜色放完后，每隔2秒重新循环一轮
+                setTimeout(() => {
+                    colorIndex = 0;
+                    launchFireworks();
+                }, 2000);
+            }
+        }
+
+        // 启动动画和烟花发射
+        animate();
+        launchFireworks();
+    </script>
+</body>
+</html>
